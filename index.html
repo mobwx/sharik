@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050508" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Магический шар — Трасса 60</title>
+
+  <!-- Минималистичная SVG-иконка приложения -->
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3CradialGradient id='g' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23232734'/%3E%3Cstop offset='50%25' stop-color='%2308090d'/%3E%3Cstop offset='100%25' stop-color='%23020203'/%3E%3C/radialGradient%3E%3CradialGradient id='w' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%230d1d46'/%3E%3Cstop offset='100%25' stop-color='%23030712'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='%23050508'/%3E%3Ccircle cx='256' cy='256' r='204' fill='url(%23g)' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='4'/%3E%3Cpath d='M134 156 A150 150 0 0 1 258 92' fill='none' stroke='%23ffffff' stroke-opacity='0.18' stroke-width='14' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='256' r='88' fill='url(%23w)' stroke='%234f86ff' stroke-opacity='0.35' stroke-width='3'/%3E%3Cpolygon points='208,214 304,214 256,304' fill='%2316379e' stroke='%236fa0ff' stroke-opacity='0.9' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Шрифты: Inter (Modern) и JetBrains Mono (PS2) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 с резервной загрузкой -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/three@0.128.0/build/three.min.js';document.head.appendChild(s);"></script>
+
+  <style>
+    :root {
+      --bg-gradient: radial-gradient(circle at 50% 48%, #0d0f18 0%, #050508 55%, #010102 100%);
+      --surface-bg: rgba(12, 13, 18, 0.72);
+      --surface-border: rgba(255, 255, 255, 0.1);
+      --text-primary: #f2f5fa;
+      --text-secondary: #838b9e;
+      --accent: #4f86ff;
+      --radius-ui: 14px;
+      --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Тёмная ретро-тема PS2 */
+    body.theme-ps2 {
+      --bg-gradient: radial-gradient(circle at 50% 48%, #050d24 0%, #020510 56%, #010206 100%);
+      --surface-bg: rgba(4, 10, 26, 0.86);
+      --surface-border: rgba(70, 145, 255, 0.42);
+      --text-primary: #d8eeff;
+      --text-secondary: #6899cc;
+      --accent: #3898ff;
+      --radius-ui: 2px;
+      --font-main: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-gradient);
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      user-select: none;
+    }
+
+    /* Мягкая виньетка и свечение за шаром */
+    .stage-glow {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(86vw, 440px);
+      height: min(86vw, 440px);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(circle, rgba(44, 72, 148, 0.14) 0%, rgba(0, 0, 0, 0) 68%);
+      transition: background 0.4s ease;
+    }
+
+    body.theme-ps2 .stage-glow {
+      background: radial-gradient(circle, rgba(28, 92, 224, 0.22) 0%, rgba(0, 0, 0, 0) 65%);
+    }
+
+    /* CRT Scanlines для PS2 */
+    .ps2-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.26) 0px,
+          rgba(0, 0, 0, 0.26) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at center, transparent 54%, rgba(0, 2, 12, 0.78) 100%);
+    }
+
+    body.theme-ps2 .ps2-overlay {
+      opacity: 1;
+    }
+
+    /* Стеклянные тёмные панели */
+    .glass-panel {
+      background: var(--surface-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-ui);
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    body.theme-ps2 .glass-panel {
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: 0 0 14px rgba(28, 104, 230, 0.18), inset 0 0 10px rgba(64, 154, 255, 0.06);
+    }
+
+    body.theme-ps2 .ps2-text {
+      text-shadow: 0 0 8px rgba(72, 168, 255, 0.65);
+      letter-spacing: 0.04em;
+    }
+
+    .ui-btn {
+      border-radius: var(--radius-ui);
+      transition: all 0.2s ease;
+    }
+
+    .ui-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ui-btn-active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    body.theme-ps2 .ui-btn-active {
+      background: rgba(38, 128, 255, 0.34);
+      border-color: rgba(100, 188, 255, 0.85);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(48, 148, 255, 0.42);
+    }
+
+    /* Контейнер 3D-канваса */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    body.theme-ps2 #canvas-container canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Тост-уведомление */
+    #toast {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Скроллбар */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 99px;
+    }
+    body.theme-ps2 .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(66, 148, 255, 0.5);
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-500/30">
+  <div class="stage-glow"></div>
+  <div class="ps2-overlay"></div>
+
+  <!-- Основной интерфейс -->
+  <div class="relative z-10 flex flex-col justify-between w-full h-full max-w-2xl mx-auto px-3.5 sm:px-5 pt-3.5 pb-2.5">
+
+    <!-- Верхняя панель -->
+    <header class="flex items-center justify-between gap-2 w-full z-20">
+      <!-- Переключатель тем -->
+      <div class="glass-panel p-1 flex items-center gap-1" role="group" aria-label="Тема">
+        <button id="btn-theme-modern" class="ui-btn ui-btn-active px-3 py-1.5 text-xs font-medium tracking-wide">
+          Modern
+        </button>
+        <button id="btn-theme-ps2" class="ui-btn px-3 py-1.5 text-xs font-medium tracking-wide text-slate-400 hover:text-white">
+          PS2
+        </button>
+      </div>
+
+      <!-- Правые контролы -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Статус датчика тряски -->
+        <button id="btn-sensor-status" class="glass-panel ui-btn px-2.5 py-2 text-[11px] font-medium flex items-center gap-1.5 text-slate-300 hover:text-white" title="Датчик тряски">
+          <span id="sensor-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="sensor-label" class="hidden sm:inline">Датчик</span>
+        </button>
+
+        <!-- Звук -->
+        <button id="btn-sound" class="glass-panel ui-btn p-2 text-slate-300 hover:text-white" title="Звук" aria-label="Звук">
+          <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+          </svg>
+        </button>
+
+        <!-- Иконка -->
+        <button id="btn-open-icon" class="glass-panel ui-btn p-2 text-slate-300 hover:text-white" title="Иконка приложения" aria-label="Иконка">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </button>
+
+        <!-- Ответы -->
+        <button id="btn-open-answers" class="glass-panel ui-btn px-3 py-2 text-xs font-medium flex items-center gap-1.5 text-slate-200 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span>Ответы</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Бейдж своего режима -->
+    <div id="custom-mode-badge" class="hidden mx-auto mt-1.5 z-20">
+      <button id="badge-open-settings" class="glass-panel px-3 py-1 text-[11px] flex items-center gap-1.5 text-blue-300 hover:text-white">
+        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+        <span class="ps2-text">Свои ответы (<span id="badge-count">0</span>)</span>
+      </button>
+    </div>
+
+    <!-- Центральная 3D-сцена -->
+    <main class="relative flex-1 w-full flex items-center justify-center min-h-0">
+      <div id="canvas-container" title="Потряси телефон, нажми или резко смахни по шару"></div>
+
+      <!-- Резервное сообщение при ошибке WebGL/Three.js -->
+      <div id="webgl-fallback" class="hidden glass-panel p-5 text-center max-w-xs mx-auto">
+        <p class="text-sm font-semibold text-white mb-1">Не удалось запустить 3D</p>
+        <p class="text-xs text-slate-400">Проверьте подключение к интернету или поддержку WebGL в браузере.</p>
+      </div>
+    </main>
+
+    <!-- Нижняя панель + подпись by mobwx -->
+    <footer class="flex flex-col items-center gap-2 z-20 pb-0.5">
+      <button id="btn-shake" class="glass-panel ui-btn px-6 py-2.5 text-xs sm:text-sm font-medium tracking-wider uppercase ps2-text hover:bg-white/10">
+        Потрясти шар
+      </button>
+
+      <div class="pt-0.5 text-[11px] tracking-[0.22em] uppercase text-slate-500/85 font-medium ps2-text">
+        by mobwx
+      </div>
+    </footer>
+  </div>
+
+  <!-- Модальное окно: Ответы / Иконка -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
+    <div class="glass-panel w-full sm:max-w-md max-h-[86dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border-b-0 sm:border-b">
+      <!-- Заголовок + Вкладки -->
+      <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+        <div class="flex items-center gap-1 bg-black/45 p-1 rounded-xl border border-white/10">
+          <button id="tab-answers" class="ui-btn ui-btn-active px-3 py-1 text-xs font-medium">Ответы</button>
+          <button id="tab-icon" class="ui-btn px-3 py-1 text-xs font-medium text-slate-400 hover:text-white">Иконка</button>
+        </div>
+        <button id="btn-close-modal" class="p-1.5 text-slate-400 hover:text-white rounded-lg" aria-label="Закрыть">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Контент модалки -->
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll">
+
+        <!-- Вкладка 1: Ответы -->
+        <div id="panel-answers" class="space-y-4">
+          <div class="grid grid-cols-2 gap-1.5 p-1 bg-black/45 rounded-xl border border-white/10">
+            <button id="btn-mode-classic" class="ui-btn ui-btn-active py-2 text-xs font-medium">Классика (24)</button>
+            <button id="btn-mode-custom" class="ui-btn py-2 text-xs font-medium text-slate-400 hover:text-white">Свои ответы</button>
+          </div>
+
+          <div id="classic-info-section" class="text-xs text-slate-400 leading-relaxed bg-black/35 p-3.5 rounded-xl border border-white/5">
+            Классический набор «Трасса 60» из 24 вариантов: Да, Нет, Возможно, а также фирменные ответы вроде «ОТВЕТ ПЕРЕД ТОБОЙ» и «НЕ СВОРАЧИВАЙ».
+          </div>
+
+          <div id="custom-answers-section" class="space-y-3 hidden">
+            <div class="flex gap-2">
+              <input
+                id="input-custom-answer"
+                type="text"
+                maxlength="44"
+                placeholder="Введите свой ответ..."
+                class="flex-1 bg-black/55 border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-400/70"
+              />
+              <button id="btn-add-answer" class="ui-btn px-4 py-2.5 bg-blue-600/80 hover:bg-blue-500 text-white text-sm font-semibold">+</button>
+            </div>
+
+            <!-- Быстрые пресеты -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button data-preset="yesno" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300">
+                Да / Нет
+              </button>
+              <button data-preset="media" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300">
+                Фильм / Игра
+              </button>
+              <button data-preset="bold" class="preset-btn text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300">
+                Дерзкий режим
+              </button>
+              <button id="btn-clear-custom" class="ml-auto text-[11px] px-2 py-1 text-rose-400 hover:bg-rose-500/15 rounded-lg">
+                Очистить
+              </button>
+            </div>
+
+            <div id="custom-list" class="space-y-1.5 max-h-48 overflow-y-auto custom-scroll pr-1"></div>
+            <p id="custom-empty-msg" class="text-xs text-slate-500 text-center py-3 hidden">
+              Список пуст. Добавьте свои варианты или выберите пресет.
+            </p>
+          </div>
+        </div>
+
+        <!-- Вкладка 2: Иконка -->
+        <div id="panel-icon" class="hidden space-y-4">
+          <div class="flex flex-col items-center gap-4 bg-black/35 p-5 rounded-xl border border-white/10">
+            <div id="icon-preview" class="w-28 h-28 rounded-3xl overflow-hidden border border-white/15 shadow-2xl"></div>
+            <div class="text-center">
+              <p class="text-sm font-medium text-white">Минималистичный шар 8</p>
+              <p class="text-xs text-slate-400 mt-0.5">Готовая иконка приложения (SVG / PNG 512×512)</p>
+            </div>
+            <div class="flex items-center gap-2.5 w-full">
+              <button id="btn-download-svg" class="ui-btn flex-1 py-2.5 text-xs font-medium bg-white/10 hover:bg-white/20 text-white">
+                Скачать SVG
+              </button>
+              <button id="btn-download-png" class="ui-btn flex-1 py-2.5 text-xs font-medium bg-blue-600/80 hover:bg-blue-500 text-white">
+                PNG 512×512
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Тост-уведомление -->
+  <div id="toast" class="glass-panel px-4 py-2 text-xs text-white shadow-2xl"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * МАГИЧЕСКИЙ ШАР — ТРАССА 60 (by mobwx)
+     * Настоящая открытая полость окна в 3D-сфере + Canvas-текстура ответа
+     * ============================================================================
+     */
+
+    // --- 1. ПУЛ ОТВЕТОВ И ПРЕСЕТЫ ---
+    const CLASSIC_ANSWERS = [
+      "БЕССПОРНО",
+      "ДА, БЕЗ СОМНЕНИЙ",
+      "ОПРЕДЕЛЁННО ДА",
+      "ЗНАКИ ГОВОРЯТ ДА",
+      "МОЖЕШЬ БЫТЬ УВЕРЕН",
+      "СКОРЕЕ ВСЕГО",
+      "ХОРОШИЕ ПЕРСПЕКТИВЫ",
+      "ДА",
+      "ОТВЕТ ПЕРЕД ТОБОЙ",
+      "НЕ СВОРАЧИВАЙ",
+      "ВЫБОР ЗА ТОБОЙ",
+      "ВОЗМОЖНО",
+      "ПОКА НЕЯСНО",
+      "СПРОСИ ПОЗЖЕ",
+      "ЛУЧШЕ НЕ ГОВОРИТЬ",
+      "СЕЙЧАС НЕ ПРЕДСКАЗАТЬ",
+      "СКОНЦЕНТРИРУЙСЯ",
+      "НЕ РАССЧИТЫВАЙ",
+      "НЕТ И ТОЧКА",
+      "МОЙ ОТВЕТ — НЕТ",
+      "ПО МОИМ ДАННЫМ — НЕТ",
+      "МАЛОВЕРОЯТНО",
+      "ВЕСЬМА СОМНИТЕЛЬНО",
+      "НЕТ"
+    ];
+
+    const PRESETS = {
+      yesno: ["ДА", "НЕТ", "ОДНОЗНАЧНО ДА", "ТОЧНО НЕТ"],
+      media: ["СМОТРИ ФИЛЬМ", "ИГРАЙ В ИГРУ", "СЕРИАЛ НА ВЕЧЕР", "ПЕРЕСМОТРИ КЛАССИКУ", "НАЙДИ НОВОЕ"],
+      bold: ["РИСКНИ СЕЙЧАС", "ДАЖЕ НЕ ДУМАЙ", "ТЫ САМ ВСЁ ЗНАЕШЬ", "ДЕЛАЙ И НЕ ЖАЛЕЙ", "ОСТАНОВИСЬ"]
+    };
+
+    const APP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <defs>
+        <radialGradient id="g" cx="32%" cy="26%" r="72%">
+          <stop offset="0%" stop-color="#232734"/>
+          <stop offset="50%" stop-color="#08090d"/>
+          <stop offset="100%" stop-color="#020203"/>
+        </radialGradient>
+        <radialGradient id="w" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#0d1d46"/>
+          <stop offset="100%" stop-color="#030712"/>
+        </radialGradient>
+      </defs>
+      <rect width="512" height="512" rx="116" fill="#050508"/>
+      <circle cx="256" cy="256" r="204" fill="url(#g)" stroke="#ffffff" stroke-opacity="0.09" stroke-width="4"/>
+      <path d="M134 156 A150 150 0 0 1 258 92" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="256" cy="256" r="88" fill="url(#w)" stroke="#4f86ff" stroke-opacity="0.35" stroke-width="3"/>
+      <polygon points="208,214 304,214 256,304" fill="#16379e" stroke="#6fa0ff" stroke-opacity="0.9" stroke-width="5" stroke-linejoin="round"/>
+    </svg>`;
+
+    const STORAGE_KEYS = {
+      custom: "mobwx_m8_custom_v3",
+      mode: "mobwx_m8_mode_v3",
+      theme: "mobwx_m8_theme_v3"
+    };
+
+    const state = {
+      theme: localStorage.getItem(STORAGE_KEYS.theme) || "modern",
+      mode: localStorage.getItem(STORAGE_KEYS.mode) || "classic",
+      customAnswers: [],
+      soundEnabled: true,
+      isShaking: false,
+      hasAsked: false,
+      currentAnswer: "ЗАДАЙ\nВОПРОС",
+      // Поворот шара
+      userYaw: 0,
+      userPitch: 0,
+      targetYaw: 0,
+      targetPitch: 0,
+      tiltX: 0,
+      tiltY: 0,
+      // Физика встряхивания
+      shakePosX: 0,
+      shakePosY: 0,
+      shakeVelX: 0,
+      shakeVelY: 0,
+      // Глубина треугольника в жидкости (0 = утонул на z=0.58, 1 = у стекла на z=0.84)
+      triFloat: 1,
+      triTargetFloat: 1,
+      // Датчик тряски
+      sensorEventsReceived: false,
+      sensorPermissionNeeded: typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function"
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.custom) || "[]");
+      if (Array.isArray(saved)) state.customAnswers = saved;
+    } catch (e) {}
+
+    // --- 2. ЗВУКОВОЙ ДВИЖОК (Web Audio API) ---
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playShakeAudio() {
+      if (!state.soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (state.theme === "ps2") {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        osc.type = "sawtooth";
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(760, now);
+        filter.frequency.exponentialRampToValueAtTime(170, now + 0.45);
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(245, now + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.46);
+        gain.gain.setValueAtTime(0.065, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } else {
+        // Плеск жидкости внутри шара
+        const bufferSize = Math.floor(audioCtx.sampleRate * 0.45);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(250, now);
+        filter.frequency.exponentialRampToValueAtTime(540, now + 0.2);
+        filter.frequency.exponentialRampToValueAtTime(185, now + 0.45);
+        filter.Q.value = 3.0;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+      }
+    }
+
+    function playRevealAudio() {
+      if (!state.soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      if (state.theme === "ps2") {
+        [329.63, 493.88, 659.25].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.065);
+          gain.gain.setValueAtTime(0.001, now + i * 0.065);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.065 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.6);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.065);
+          osc.stop(now + i * 0.065 + 0.65);
+        });
+      } else {
+        [293.66, 440].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.05);
+          gain.gain.setValueAtTime(0.001, now + i * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.05 + 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.05 + 0.85);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.05);
+          osc.stop(now + i * 0.05 + 0.9);
+        });
+      }
+    }
+
+    // --- 3. THREE.JS 3D-СЦЕНА (ОТКРЫТАЯ ПОЛОСТЬ ОКНА) ---
+    let scene, camera, renderer, envMapModern;
+    let ballGroup;
+    let shellModern, shellPS2;
+    let bezelModern, bezelPS2;
+    let lensModern, lensPS2;
+    let answerGroup, answerPlane, prismBacking, answerCanvas, answerCtx, answerTexture;
+    let bubblesGroup, bubbles = [];
+    let ps2CubesGroup, ps2Cubes = [];
+    let keyLight, rimLight, ambientLight;
+
+    /** Студийная карта отражений (PMREM) для реалистичного глянца Modern */
+    function createStudioEnvMap() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x000000);
+
+      // Один компактный холодно-белый софтбокс сверху-слева для чёткого блика
+      const topStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 1.1),
+        new THREE.MeshBasicMaterial({ color: 0xeef4ff, side: THREE.DoubleSide })
+      );
+      topStrip.position.set(-4.5, 5.5, 5.0);
+      topStrip.lookAt(0, 0, 0);
+      envScene.add(topStrip);
+
+      // Лёгкая тёмно-синяя контровая полоска снизу-справа для контура
+      const rimStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.7),
+        new THREE.MeshBasicMaterial({ color: 0x264b99, side: THREE.DoubleSide })
+      );
+      rimStrip.position.set(5.5, -3.5, -2.5);
+      rimStrip.lookAt(0, 0, 0);
+      envScene.add(rimStrip);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    /** Микро-текстура шероховатости для реалистичного акрила */
+    function createMicroRoughnessMap() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      const img = ctx.createImageData(256, 256);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 20 + Math.floor(Math.random() * 14);
+        img.data[i] = v;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    /** Минималистичная тёмно-серебряная «8» на обратной стороне (-Z) */
+    function createBackEightTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, 256, 256);
+
+      ctx.beginPath();
+      ctx.arc(128, 128, 108, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(195, 204, 222, 0.85)";
+      ctx.fill();
+
+      ctx.fillStyle = "#06070c";
+      ctx.font = "800 132px 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("8", 128, 134);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    /**
+     * Отрисовка синего перевёрнутого треугольника и чёткого русского текста
+     * на offscreen 512x512 Canvas-текстуре (гарантированно ярко и читаемо)
+     */
+    function drawAnswerTexture(rawText) {
+      if (!answerCtx) return;
+      const isPS2 = state.theme === "ps2";
+      const size = 512;
+      const ctx = answerCtx;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.imageSmoothingEnabled = !isPS2;
+
+      // Координаты перевёрнутого равностороннего треугольника (вершина вниз)
+      const cx = size / 2;
+      const topY = 82;
+      const botY = 446;
+      const halfW = 210;
+
+      // Градиент кобальтово-синего треугольника
+      const grad = ctx.createLinearGradient(cx, topY, cx, botY);
+      grad.addColorStop(0, "#1a3fb8");
+      grad.addColorStop(1, "#0f2573");
+
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, topY);
+      ctx.lineTo(cx + halfW, topY);
+      ctx.lineTo(cx, botY);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Лёгкая светящаяся кромка треугольника
+      ctx.lineWidth = isPS2 ? 7 : 6;
+      ctx.strokeStyle = "#4f86ff";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // Подготовка многострочного текста с переносом по словам
+      const upper = (rawText || "ЗАДАЙ\nВОПРОС").trim().toUpperCase();
+      let lines = [];
+      if (upper.includes("\n")) {
+        lines = upper.split("\n").map((s) => s.trim()).filter(Boolean);
+      } else {
+        const words = upper.split(/\s+/);
+        let cur = "";
+        const maxChars = words.length > 2 ? 11 : 10;
+        words.forEach((w) => {
+          if ((cur + " " + w).trim().length <= maxChars) {
+            cur = (cur + " " + w).trim();
+          } else {
+            if (cur) lines.push(cur);
+            cur = w;
+          }
+        });
+        if (cur) lines.push(cur);
+      }
+
+      // Динамический размер шрифта для идеальной посадки в перевёрнутый треугольник
+      const longest = lines.reduce((m, l) => Math.max(m, l.length), 0);
+      let fontSize = 36;
+      if (lines.length === 1 && longest <= 3) fontSize = 72;
+      else if (lines.length === 1 && longest <= 6) fontSize = 52;
+      else if (lines.length === 1) fontSize = 38;
+      else if (lines.length === 2 && longest <= 8) fontSize = 38;
+      else if (lines.length === 2) fontSize = 31;
+      else if (lines.length === 3) fontSize = 26;
+      else fontSize = 22;
+
+      const fontFam = isPS2 ? "'JetBrains Mono', monospace" : "'Inter', sans-serif";
+      ctx.font = `800 ${fontSize}px ${fontFam}`;
+      ctx.fillStyle = "#f0f7ff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (!isPS2) {
+        ctx.shadowColor = "rgba(130, 195, 255, 0.7)";
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+
+      // Центр масс текста в перевёрнутом треугольнике чуть выше геометрической середины
+      const lineHeight = fontSize * 1.2;
+      const textCenterY = 202;
+      const startY = textCenterY - ((lines.length - 1) * lineHeight) / 2;
+
+      lines.forEach((line, i) => {
+        ctx.fillText(line, cx, startY + i * lineHeight, 300);
+      });
+
+      if (answerTexture) {
+        if ("colorSpace" in answerTexture && THREE.SRGBColorSpace) {
+          answerTexture.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          answerTexture.encoding = THREE.sRGBEncoding;
+        }
+        answerTexture.minFilter = isPS2 ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
+        answerTexture.magFilter = isPS2 ? THREE.NearestFilter : THREE.LinearFilter;
+        answerTexture.generateMipmaps = !isPS2;
+        answerTexture.needsUpdate = true;
+      }
+    }
+
+    /** Инициализация 3D-сцены */
+    function initThree() {
+      if (typeof THREE === "undefined") {
+        document.getElementById("webgl-fallback").classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const container = document.getElementById("canvas-container");
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+        camera.position.set(0, 0, 3.6);
+
+        envMapModern = createStudioEnvMap();
+
+        // Освещение: минимальный ambient, чтобы шар оставался глубоко чёрным
+        ambientLight = new THREE.AmbientLight(0x181c28, 0.15);
+        scene.add(ambientLight);
+
+        keyLight = new THREE.DirectionalLight(0xeef4ff, 1.35);
+        keyLight.position.set(-2.6, 3.6, 4.2);
+        scene.add(keyLight);
+
+        rimLight = new THREE.PointLight(0x2855cc, 0.65, 14);
+        rimLight.position.set(2.2, -1.5, -1.8);
+        scene.add(rimLight);
+
+        // Фоновые парящие кубы PS2 BIOS
+        ps2CubesGroup = new THREE.Group();
+        const cubeGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+        const cubeMat = new THREE.MeshPhongMaterial({
+          color: 0x0b2868,
+          emissive: 0x041236,
+          transparent: true,
+          opacity: 0.26,
+          shininess: 80,
+          flatShading: true
+        });
+        for (let i = 0; i < 12; i++) {
+          const mesh = new THREE.Mesh(cubeGeo, cubeMat);
+          const angle = (i / 12) * Math.PI * 2;
+          const rad = 2.0 + Math.random() * 1.6;
+          mesh.position.set(
+            Math.cos(angle) * rad,
+            (Math.random() - 0.5) * 3.6,
+            -2.4 - Math.random() * 3.5
+          );
+          mesh.scale.setScalar(0.5 + Math.random() * 1.1);
+          mesh.userData = {
+            rx: (Math.random() - 0.5) * 0.009,
+            ry: (Math.random() - 0.5) * 0.009,
+            floatSpeed: 0.4 + Math.random() * 0.5,
+            baseY: mesh.position.y
+          };
+          ps2Cubes.push(mesh);
+          ps2CubesGroup.add(mesh);
+        }
+        ps2CubesGroup.visible = false;
+        scene.add(ps2CubesGroup);
+
+        // Единая группа шара (радиус = 1.0)
+        ballGroup = new THREE.Group();
+        scene.add(ballGroup);
+
+        const microRough = createMicroRoughnessMap();
+
+        // 1. ВНЕШНЯЯ ОБОЛОЧКА С ОТКРЫТЫМ ОТВЕРСТИЕМ ПОД ОКНО
+        // thetaStart = 0.46, thetaLength = Math.PI - 0.46 => отверстие радиуса ~0.444 на z ~0.896
+        const shellGeoModern = new THREE.SphereGeometry(1.0, 64, 48, 0, Math.PI * 2, 0.46, Math.PI - 0.46);
+        const shellMatModern = new THREE.MeshPhysicalMaterial({
+          color: 0x030305,
+          metalness: 0.0,
+          roughness: 0.14,
+          roughnessMap: microRough,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.06,
+          reflectivity: 0.9,
+          envMap: envMapModern,
+          envMapIntensity: 0.5
+        });
+        shellModern = new THREE.Mesh(shellGeoModern, shellMatModern);
+        shellModern.rotation.x = Math.PI / 2; // Отверстие смотрит прямо на +Z (камеру)
+        ballGroup.add(shellModern);
+
+        // PS2-оболочка (угловатая, глубоко чёрная, без envMap)
+        const shellGeoPS2 = new THREE.SphereGeometry(1.0, 14, 10, 0, Math.PI * 2, 0.46, Math.PI - 0.46);
+        const shellMatPS2 = new THREE.MeshPhongMaterial({
+          color: 0x05050a,
+          emissive: 0x010104,
+          specular: 0x264488,
+          shininess: 38,
+          flatShading: true,
+          envMap: null
+        });
+        shellPS2 = new THREE.Mesh(shellGeoPS2, shellMatPS2);
+        shellPS2.rotation.x = Math.PI / 2;
+        shellPS2.visible = false;
+        ballGroup.add(shellPS2);
+
+        // 2. ВНУТРЕННЯЯ УТОПЛЕННАЯ КАМЕРА С ТЁМНОЙ ЖИДКОСТЬЮ (#02030a)
+        const chamberMat = new THREE.MeshBasicMaterial({ color: 0x02030a, side: THREE.BackSide });
+        const chamberWall = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.445, 0.445, 0.40, 40, 1, true),
+          chamberMat
+        );
+        chamberWall.rotation.x = Math.PI / 2;
+        chamberWall.position.z = 0.696;
+        ballGroup.add(chamberWall);
+
+        const chamberBack = new THREE.Mesh(
+          new THREE.CircleGeometry(0.448, 40),
+          new THREE.MeshBasicMaterial({ color: 0x02030a })
+        );
+        chamberBack.position.z = 0.496;
+        ballGroup.add(chamberBack);
+
+        // 3. ОБОДОК ОКНА (z = 0.896)
+        bezelModern = new THREE.Mesh(
+          new THREE.TorusGeometry(0.444, 0.025, 16, 48),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x05060a,
+            metalness: 0.15,
+            roughness: 0.25,
+            clearcoat: 0.8,
+            envMap: envMapModern,
+            envMapIntensity: 0.45
+          })
+        );
+        bezelModern.position.z = 0.896;
+        ballGroup.add(bezelModern);
+
+        bezelPS2 = new THREE.Mesh(
+          new THREE.TorusGeometry(0.444, 0.028, 6, 14),
+          new THREE.MeshPhongMaterial({
+            color: 0x060812,
+            specular: 0x2a54a8,
+            shininess: 36,
+            flatShading: true
+          })
+        );
+        bezelPS2.position.z = 0.896;
+        bezelPS2.visible = false;
+        ballGroup.add(bezelPS2);
+
+        // 4. ТРЕУГОЛЬНИК С ОТВЕТОМ (ВНУТРИ ПОЛОСТИ, z = 0.84, НИКОГДА НЕ ПЕРЕКРЫТ)
+        answerCanvas = document.createElement("canvas");
+        answerCanvas.width = 512;
+        answerCanvas.height = 512;
+        answerCtx = answerCanvas.getContext("2d");
+        answerTexture = new THREE.CanvasTexture(answerCanvas);
+
+        answerGroup = new THREE.Group();
+        answerGroup.position.z = 0.84;
+        ballGroup.add(answerGroup);
+
+        // Лицевая грань с Canvas-текстурой (MeshBasicMaterial — всегда ярко и чётко)
+        answerPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.68, 0.68),
+          new THREE.MeshBasicMaterial({
+            map: answerTexture,
+            transparent: true,
+            opacity: 1,
+            depthTest: true,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
+        answerPlane.renderOrder = 5;
+        answerGroup.add(answerPlane);
+
+        // Лёгкая 3D-призма чуть позади плоскости (z = -0.03 относительно answerGroup => 0.81)
+        const prismGeo = new THREE.CylinderGeometry(0.30, 0.26, 0.05, 3);
+        prismGeo.rotateX(Math.PI / 2);
+        prismGeo.rotateZ(Math.PI); // Вершина вниз, как у перевёрнутого треугольника
+        prismBacking = new THREE.Mesh(
+          prismGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0x0a1a54,
+            transparent: true,
+            opacity: 0.9,
+            depthWrite: false
+          })
+        );
+        prismBacking.position.set(0, -0.02, -0.035);
+        prismBacking.renderOrder = 4;
+        answerGroup.add(prismBacking);
+
+        // 5. ПУЗЫРЬКИ ВНУТРИ КАМЕРЫ С ЖИДКОСТЬЮ
+        bubblesGroup = new THREE.Group();
+        const bGeo = new THREE.SphereGeometry(0.014, 8, 8);
+        for (let i = 0; i < 12; i++) {
+          const bMat = new THREE.MeshBasicMaterial({
+            color: 0x8ec2ff,
+            transparent: true,
+            opacity: 0.12,
+            depthWrite: false
+          });
+          const b = new THREE.Mesh(bGeo, bMat);
+          b.position.set(
+            (Math.random() - 0.5) * 0.62,
+            (Math.random() - 0.5) * 0.62,
+            0.60 + Math.random() * 0.25
+          );
+          b.scale.setScalar(0.45 + Math.random() * 0.85);
+          b.renderOrder = 6;
+          b.userData = { speed: 0.002 + Math.random() * 0.004 };
+          bubbles.push(b);
+          bubblesGroup.add(b);
+        }
+        ballGroup.add(bubblesGroup);
+
+        // 6. ПРОЗРАЧНАЯ ИЗОГНУТАЯ СТЕКЛЯННАЯ ЛИНЗА (renderOrder = 10)
+        const lensGeoModern = new THREE.SphereGeometry(1.002, 48, 12, 0, Math.PI * 2, 0, 0.46);
+        lensModern = new THREE.Mesh(
+          lensGeoModern,
+          new THREE.MeshPhysicalMaterial({
+            color: 0xdbeaff,
+            transparent: true,
+            opacity: 0.12,
+            roughness: 0.05,
+            metalness: 0.0,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMap: envMapModern,
+            envMapIntensity: 0.55,
+            depthWrite: false
+          })
+        );
+        lensModern.rotation.x = Math.PI / 2;
+        lensModern.renderOrder = 10;
+        ballGroup.add(lensModern);
+
+        const lensGeoPS2 = new THREE.SphereGeometry(1.002, 14, 6, 0, Math.PI * 2, 0, 0.46);
+        lensPS2 = new THREE.Mesh(
+          lensGeoPS2,
+          new THREE.MeshPhongMaterial({
+            color: 0x7cb6ff,
+            transparent: true,
+            opacity: 0.12,
+            shininess: 90,
+            flatShading: true,
+            depthWrite: false
+          })
+        );
+        lensPS2.rotation.x = Math.PI / 2;
+        lensPS2.renderOrder = 10;
+        lensPS2.visible = false;
+        ballGroup.add(lensPS2);
+
+        // 7. ОБРАТНАЯ СТОРОНА ШАРА (-Z): МИНИМАЛИСТИЧНАЯ «8»
+        const backMedallion = new THREE.Mesh(
+          new THREE.CircleGeometry(0.36, 36),
+          new THREE.MeshBasicMaterial({
+            map: createBackEightTexture(),
+            transparent: true,
+            opacity: 0.9
+          })
+        );
+        backMedallion.position.z = -1.005;
+        backMedallion.rotation.y = Math.PI;
+        ballGroup.add(backMedallion);
+
+        // Сразу рисуем приветствие внутри окна шара
+        drawAnswerTexture("ЗАДАЙ\nВОПРОС");
+        applyTheme(state.theme, false);
+        handleResize();
+      } catch (err) {
+        console.error("Three.js init error:", err);
+        document.getElementById("webgl-fallback").classList.remove("hidden");
+      }
+    }
+
+    /** Адаптация размеров и разрешения рендера */
+    function handleResize() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById("canvas-container");
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight * 0.7;
+
+      camera.aspect = w / h;
+      camera.position.z = w < 440 ? 3.85 : 3.45;
+      camera.updateProjectionMatrix();
+
+      if (state.theme === "ps2") {
+        const scale = Math.max(0.28, Math.min(0.44, 340 / Math.max(w, h)));
+        renderer.setPixelRatio(scale);
+      } else {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      }
+      renderer.setSize(w, h, false);
+    }
+
+    /** Главный цикл анимации */
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera || !ballGroup) return;
+
+      const t = performance.now() * 0.001;
+
+      // Плавное вращение шара
+      state.userYaw += (state.targetYaw - state.userYaw) * 0.09;
+      state.userPitch += (state.targetPitch - state.userPitch) * 0.09;
+
+      // Пружинная физика встряхивания
+      state.shakePosX += state.shakeVelX;
+      state.shakePosY += state.shakeVelY;
+      state.shakeVelX += -state.shakePosX * 0.24;
+      state.shakeVelY += -state.shakePosY * 0.24;
+      state.shakeVelX *= 0.80;
+      state.shakeVelY *= 0.80;
+
+      const idleFloat = Math.sin(t * 1.35) * 0.02;
+      ballGroup.position.x = state.shakePosX;
+      ballGroup.position.y = state.shakePosY + idleFloat;
+      ballGroup.rotation.y = state.userYaw + state.tiltY + state.shakePosX * 0.65;
+      ballGroup.rotation.x = state.userPitch + state.tiltX + state.shakePosY * 0.65;
+
+      // Всплытие и погружение треугольника внутри полости (z: 0.58 -> 0.84)
+      state.triFloat += (state.triTargetFloat - state.triFloat) * 0.075;
+      const f = Math.max(0, Math.min(1, state.triFloat));
+
+      if (answerGroup && answerPlane && prismBacking) {
+        answerGroup.position.z = 0.58 + f * 0.26;
+        answerGroup.position.x = Math.sin(t * 1.15) * 0.012 * f;
+        answerGroup.position.y = Math.cos(t * 1.35) * 0.012 * f;
+        answerGroup.rotation.z = (1 - f) * 0.55 + Math.sin(t * 1.5) * 0.03;
+        answerPlane.material.opacity = f;
+        prismBacking.material.opacity = f * 0.9;
+      }
+
+      // Пузырьки внутри жидкости
+      const targetBubbleOp = state.isShaking ? 0.32 : 0.1;
+      bubbles.forEach((b) => {
+        b.material.opacity += (targetBubbleOp - b.material.opacity) * 0.08;
+        b.position.y += b.userData.speed * (state.isShaking ? 3.5 : 1);
+        if (b.position.y > 0.34) {
+          b.position.y = -0.34;
+          b.position.x = (Math.random() - 0.5) * 0.56;
+        }
+      });
+
+      // Фоновые кубы PS2
+      if (ps2CubesGroup && ps2CubesGroup.visible) {
+        ps2Cubes.forEach((c) => {
+          c.rotation.x += c.userData.rx;
+          c.rotation.y += c.userData.ry;
+          c.position.y = c.userData.baseY + Math.sin(t * c.userData.floatSpeed) * 0.2;
+        });
+      }
+
+      // Лёгкий сдвиг блика
+      keyLight.position.x = -2.6 + state.tiltY * 2.5;
+      keyLight.position.y = 3.6 - state.tiltX * 2.5;
+
+      renderer.render(scene, camera);
+    }
+
+    // --- 4. МЕХАНИКА ВСТРЯХИВАНИЯ ---
+    let revealTimer = null;
+
+    function triggerShake() {
+      if (state.isShaking) return;
+
+      if (state.mode === "custom" && state.customAnswers.length === 0) {
+        showToast("Добавьте свои ответы в меню «Ответы»");
+        return;
+      }
+
+      state.isShaking = true;
+      state.hasAsked = true;
+
+      // Возвращаем шар окном прямо к камере (0, 0, 0)
+      state.targetYaw = 0;
+      state.targetPitch = 0;
+
+      playShakeAudio();
+      if (navigator.vibrate) {
+        try { navigator.vibrate([40, 30, 70]); } catch (e) {}
+      }
+
+      // Треугольник уходит вглубь жидкости и исчезает
+      state.triTargetFloat = 0;
+
+      let step = 0;
+      const joltInt = setInterval(() => {
+        state.shakeVelX = (Math.random() - 0.5) * 0.24;
+        state.shakeVelY = (Math.random() - 0.5) * 0.24;
+        step++;
+        if (step >= 6) clearInterval(joltInt);
+      }, 72);
+
+      clearTimeout(revealTimer);
+      revealTimer = setTimeout(() => {
+        const pool = state.mode === "custom" && state.customAnswers.length > 0
+          ? state.customAnswers
+          : CLASSIC_ANSWERS;
+
+        let next = pool[Math.floor(Math.random() * pool.length)];
+        if (pool.length > 1 && next === state.currentAnswer) {
+          next = pool[(pool.indexOf(next) + 1) % pool.length];
+        }
+        state.currentAnswer = next;
+
+        drawAnswerTexture(next);
+        state.triTargetFloat = 1;
+        state.isShaking = false;
+        playRevealAudio();
+      }, 620);
+    }
+
+    // --- 5. ДАТЧИК ТРЯСКИ ТЕЛЕФОНА (Android + iOS) ---
+    let lastGravity = null;
+    let peakCount = 0;
+    let firstPeakTime = 0;
+    let lastShakeTrigger = 0;
+
+    function updateSensorBadge(status) {
+      const dot = document.getElementById("sensor-dot");
+      const label = document.getElementById("sensor-label");
+      if (status === "active") {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]";
+        label.textContent = "Тряска ВКЛ";
+      } else if (status === "need-perm") {
+        dot.className = "w-2 h-2 rounded-full bg-blue-400 animate-pulse";
+        label.textContent = "Вкл. датчик";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        label.textContent = "Датчик";
+      }
+    }
+
+    function onDeviceMotion(e) {
+      if (!state.sensorEventsReceived) {
+        state.sensorEventsReceived = true;
+        updateSensorBadge("active");
+      }
+
+      const now = Date.now();
+      if (now - lastShakeTrigger < 1200) return;
+
+      let linearMag = 0;
+      const lin = e.acceleration;
+      if (lin && (lin.x !== null || lin.y !== null || lin.z !== null)) {
+        linearMag = Math.hypot(lin.x || 0, lin.y || 0, lin.z || 0);
+      }
+
+      let deltaMag = 0;
+      const grav = e.accelerationIncludingGravity;
+      if (grav && (grav.x !== null || grav.y !== null || grav.z !== null)) {
+        const gx = grav.x || 0, gy = grav.y || 0, gz = grav.z || 0;
+        if (lastGravity) {
+          deltaMag = Math.hypot(gx - lastGravity.x, gy - lastGravity.y, gz - lastGravity.z);
+        }
+        lastGravity = { x: gx, y: gy, z: gz };
+      }
+
+      if (deltaMag > 21 || linearMag > 21) {
+        lastShakeTrigger = now;
+        peakCount = 0;
+        triggerShake();
+        return;
+      }
+
+      if (deltaMag > 11.5 || linearMag > 9.5) {
+        if (peakCount === 0 || now - firstPeakTime > 600) {
+          peakCount = 1;
+          firstPeakTime = now;
+        } else {
+          peakCount++;
+          if (peakCount >= 2) {
+            lastShakeTrigger = now;
+            peakCount = 0;
+            triggerShake();
+          }
+        }
+      }
+    }
+
+    function onDeviceOrientation(e) {
+      if (e.beta === null || e.gamma === null) return;
+      const gamma = Math.max(-35, Math.min(35, e.gamma));
+      const beta = Math.max(-35, Math.min(35, e.beta - 45));
+      state.tiltY = (gamma / 35) * 0.25;
+      state.tiltX = (beta / 35) * 0.22;
+    }
+
+    async function requestSensorPermission(showFeedback = false) {
+      if (state.sensorPermissionNeeded) {
+        try {
+          const res = await DeviceMotionEvent.requestPermission();
+          if (res === "granted") {
+            window.addEventListener("devicemotion", onDeviceMotion, { passive: true });
+            window.addEventListener("deviceorientation", onDeviceOrientation, { passive: true });
+            state.sensorPermissionNeeded = false;
+            updateSensorBadge("active");
+            if (showFeedback) showToast("Датчик тряски активирован!");
+          } else if (showFeedback) {
+            showToast("Доступ к датчику отклонён");
+          }
+        } catch (err) {
+          if (showFeedback) showToast("В этом окне предпросмотра датчики заблокированы");
+        }
+      } else {
+        window.addEventListener("devicemotion", onDeviceMotion, { passive: true });
+        window.addEventListener("deviceorientation", onDeviceOrientation, { passive: true });
+        if (showFeedback) {
+          showToast(
+            state.sensorEventsReceived
+              ? "Акселерометр активен — просто потряси телефон!"
+              : "Открой файл напрямую в браузере, если iframe блокирует акселерометр"
+          );
+        }
+      }
+    }
+
+    // --- 6. ПЕРЕКЛЮЧЕНИЕ ТЕМ (Modern / PS2) ---
+    function applyTheme(theme, playFeedback = true) {
+      state.theme = theme;
+      localStorage.setItem(STORAGE_KEYS.theme, theme);
+      const isPS2 = theme === "ps2";
+
+      document.body.classList.toggle("theme-ps2", isPS2);
+
+      const btnMod = document.getElementById("btn-theme-modern");
+      const btnPS2 = document.getElementById("btn-theme-ps2");
+      btnMod.classList.toggle("ui-btn-active", !isPS2);
+      btnMod.classList.toggle("text-slate-400", isPS2);
+      btnPS2.classList.toggle("ui-btn-active", isPS2);
+      btnPS2.classList.toggle("text-slate-400", !isPS2);
+
+      if (shellModern && shellPS2) {
+        shellModern.visible = !isPS2;
+        shellPS2.visible = isPS2;
+        bezelModern.visible = !isPS2;
+        bezelPS2.visible = isPS2;
+        lensModern.visible = !isPS2;
+        lensPS2.visible = isPS2;
+        ps2CubesGroup.visible = isPS2;
+
+        keyLight.intensity = isPS2 ? 1.0 : 1.35;
+        rimLight.color.setHex(isPS2 ? 0x2260d8 : 0x2855cc);
+        rimLight.intensity = isPS2 ? 1.1 : 0.65;
+        ambientLight.intensity = isPS2 ? 0.12 : 0.15;
+
+        drawAnswerTexture(state.currentAnswer);
+        handleResize();
+      }
+
+      if (playFeedback) playRevealAudio();
+    }
+
+    // --- 7. МОДАЛКА, СВОЙ РЕЖИМ И ИКОНКА ---
+    function updateModeUI() {
+      const isCustom = state.mode === "custom";
+      localStorage.setItem(STORAGE_KEYS.mode, state.mode);
+
+      document.getElementById("btn-mode-classic").classList.toggle("ui-btn-active", !isCustom);
+      document.getElementById("btn-mode-classic").classList.toggle("text-slate-400", isCustom);
+      document.getElementById("btn-mode-custom").classList.toggle("ui-btn-active", isCustom);
+      document.getElementById("btn-mode-custom").classList.toggle("text-slate-400", !isCustom);
+
+      document.getElementById("custom-answers-section").classList.toggle("hidden", !isCustom);
+      document.getElementById("classic-info-section").classList.toggle("hidden", isCustom);
+
+      document.getElementById("custom-mode-badge").classList.toggle("hidden", !isCustom);
+      document.getElementById("badge-count").textContent = state.customAnswers.length;
+    }
+
+    function renderCustomList() {
+      localStorage.setItem(STORAGE_KEYS.custom, JSON.stringify(state.customAnswers));
+      const list = document.getElementById("custom-list");
+      const empty = document.getElementById("custom-empty-msg");
+      document.getElementById("badge-count").textContent = state.customAnswers.length;
+
+      list.innerHTML = "";
+      if (state.customAnswers.length === 0) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      state.customAnswers.forEach((ans, idx) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs";
+        row.innerHTML = `
+          <span class="truncate text-slate-200"></span>
+          <button class="text-slate-500 hover:text-rose-400 p-1 shrink-0" aria-label="Удалить">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        `;
+        row.querySelector("span").textContent = ans;
+        row.querySelector("button").addEventListener("click", () => {
+          state.customAnswers.splice(idx, 1);
+          renderCustomList();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function downloadSVG() {
+      const blob = new Blob([APP_ICON_SVG], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "magic-8-ball-icon.svg";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("SVG-иконка скачана");
+    }
+
+    function downloadPNG() {
+      const img = new Image();
+      const blob = new Blob([APP_ICON_SVG], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        c.getContext("2d").drawImage(img, 0, 0, 512, 512);
+        URL.revokeObjectURL(url);
+        c.toBlob((pngBlob) => {
+          const pUrl = URL.createObjectURL(pngBlob);
+          const a = document.createElement("a");
+          a.href = pUrl;
+          a.download = "magic-8-ball-icon-512.png";
+          a.click();
+          URL.revokeObjectURL(pUrl);
+          showToast("PNG 512×512 скачан");
+        }, "image/png");
+      };
+      img.src = url;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+    }
+
+    // --- 8. СОБЫТИЯ И ЖЕСТЫ ---
+    function bindEvents() {
+      document.getElementById("btn-theme-modern").addEventListener("click", () => applyTheme("modern"));
+      document.getElementById("btn-theme-ps2").addEventListener("click", () => applyTheme("ps2"));
+      document.getElementById("btn-sensor-status").addEventListener("click", () => requestSensorPermission(true));
+
+      document.getElementById("btn-sound").addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById("icon-sound-on").classList.toggle("hidden", !state.soundEnabled);
+        document.getElementById("icon-sound-off").classList.toggle("hidden", state.soundEnabled);
+      });
+
+      document.getElementById("btn-shake").addEventListener("click", () => {
+        if (state.sensorPermissionNeeded) requestSensorPermission(false);
+        triggerShake();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+          e.preventDefault();
+          triggerShake();
+        }
+      });
+
+      // Вращение шара, тап и жест встряхивания
+      const container = document.getElementById("canvas-container");
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+      let totalMove = 0;
+      let lastDirX = 0;
+      let reversals = 0;
+      let reversalTimer = 0;
+
+      container.addEventListener("pointerdown", (e) => {
+        if (state.sensorPermissionNeeded) requestSensorPermission(false);
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        totalMove = 0;
+        reversals = 0;
+        lastDirX = 0;
+        reversalTimer = Date.now();
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!state.sensorEventsReceived) {
+          const nx = (e.clientX / window.innerWidth) * 2 - 1;
+          const ny = (e.clientY / window.innerHeight) * 2 - 1;
+          state.tiltY = nx * 0.2;
+          state.tiltX = ny * 0.16;
+        }
+
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        totalMove += Math.hypot(dx, dy);
+
+        state.targetYaw += dx * 0.011;
+        state.targetPitch = Math.max(-1.1, Math.min(1.1, state.targetPitch + dy * 0.011));
+
+        // Жест встряхивания (быстро туда-сюда по шару)
+        if (Math.abs(dx) > 10) {
+          const dir = dx > 0 ? 1 : -1;
+          if (lastDirX !== 0 && dir !== lastDirX && Date.now() - reversalTimer < 550) {
+            reversals++;
+            if (reversals >= 2 && !state.isShaking) {
+              dragging = false;
+              triggerShake();
+              return;
+            }
+          }
+          lastDirX = dir;
+          reversalTimer = Date.now();
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        if (dragging && totalMove < 12) {
+          triggerShake();
+        }
+        dragging = false;
+      });
+
+      // Модалка и вкладки
+      const modal = document.getElementById("settings-modal");
+      const tabAns = document.getElementById("tab-answers");
+      const tabIco = document.getElementById("tab-icon");
+      const panelAns = document.getElementById("panel-answers");
+      const panelIco = document.getElementById("panel-icon");
+
+      const switchTab = (tab) => {
+        const isAns = tab === "answers";
+        tabAns.classList.toggle("ui-btn-active", isAns);
+        tabAns.classList.toggle("text-slate-400", !isAns);
+        tabIco.classList.toggle("ui-btn-active", !isAns);
+        tabIco.classList.toggle("text-slate-400", isAns);
+        panelAns.classList.toggle("hidden", !isAns);
+        panelIco.classList.toggle("hidden", isAns);
+      };
+
+      const openModal = (tab = "answers") => {
+        switchTab(tab);
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      };
+      const closeModal = () => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      };
+
+      document.getElementById("btn-open-answers").addEventListener("click", () => openModal("answers"));
+      document.getElementById("btn-open-icon").addEventListener("click", () => openModal("icon"));
+      document.getElementById("badge-open-settings").addEventListener("click", () => openModal("answers"));
+      document.getElementById("btn-close-modal").addEventListener("click", closeModal);
+      modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+      tabAns.addEventListener("click", () => switchTab("answers"));
+      tabIco.addEventListener("click", () => switchTab("icon"));
+
+      document.getElementById("btn-mode-classic").addEventListener("click", () => { state.mode = "classic"; updateModeUI(); });
+      document.getElementById("btn-mode-custom").addEventListener("click", () => { state.mode = "custom"; updateModeUI(); });
+
+      const addAnswer = () => {
+        const inp = document.getElementById("input-custom-answer");
+        const val = inp.value.trim();
+        if (!val) return;
+        state.customAnswers.unshift(val);
+        inp.value = "";
+        renderCustomList();
+      };
+      document.getElementById("btn-add-answer").addEventListener("click", addAnswer);
+      document.getElementById("input-custom-answer").addEventListener("keydown", (e) => { if (e.key === "Enter") addAnswer(); });
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-preset");
+          if (PRESETS[key]) {
+            state.customAnswers = [...PRESETS[key]];
+            renderCustomList();
+            showToast("Пресет загружен");
+          }
+        });
+      });
+
+      document.getElementById("btn-clear-custom").addEventListener("click", () => {
+        state.customAnswers = [];
+        renderCustomList();
+      });
+
+      document.getElementById("icon-preview").innerHTML = APP_ICON_SVG;
+      document.getElementById("btn-download-svg").addEventListener("click", downloadSVG);
+      document.getElementById("btn-download-png").addEventListener("click", downloadPNG);
+
+      window.addEventListener("resize", handleResize);
+    }
+
+    // Запуск после загрузки окна
+    window.onload = function () {
+      bindEvents();
+      updateModeUI();
+      renderCustomList();
+
+      if (state.sensorPermissionNeeded) {
+        updateSensorBadge("need-perm");
+      } else {
+        requestSensorPermission(false);
+      }
+
+      initThree();
+      animate();
+    };
+  </script>
+</body>
+</html>
